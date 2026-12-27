@@ -231,43 +231,49 @@ GarageDoorOpener.prototype = {
         );
     },
 
+    // A new command supersedes the previous movement, so its timers must not report on it later
+    _clearMovementTimers: function () {
+        clearInterval(this.pollingTimer);
+        clearTimeout(this.timeoutTimer);
+    },
+
     simulateOpen: function () {
+        this._clearMovementTimers();
         this.isMoving = true;
         this.service
             .getCharacteristic(Characteristic.CurrentDoorState)
             .updateValue(2);
 
-        const pollingTimer = setInterval(() => {
-            this._fetchStatus((err, value) => {
-                if (!err && value === 0) { // Open
-                    this.log("Detected Open state early");
-                    clearInterval(pollingTimer);
-                    clearTimeout(timeoutTimer);
-                    this.service
-                        .getCharacteristic(Characteristic.CurrentDoorState)
-                        .updateValue(0);
-                    this.isMoving = false;
-                    this.log("Finished opening");
-                }
-            });
-        }, this.movementPollInterval * 1000);
+        // A closed-position sensor reads open as soon as the gate moves. Under stop detection the gate
+        // shows Opening for the whole openTime instead, which is the window in which a tap stops it.
+        if (!this.stopDetection) {
+            this.pollingTimer = setInterval(() => {
+                this._fetchStatus((err, value) => {
+                    if (!err && value === 0) { // Open
+                        this.log("Detected Open state early");
+                        this._clearMovementTimers();
+                        this.service
+                            .getCharacteristic(Characteristic.CurrentDoorState)
+                            .updateValue(0);
+                        this.isMoving = false;
+                        this.log("Finished opening");
+                    }
+                });
+            }, this.movementPollInterval * 1000);
+        }
 
-        const timeoutTimer = setTimeout(() => {
-            clearInterval(pollingTimer);
+        this.timeoutTimer = setTimeout(() => {
+            clearInterval(this.pollingTimer);
             this.log("Opening time concluded, updating status");
             this._getStatus(() => {
                 this.isMoving = false;
                 this.log("Finished opening (timeout)");
             });
         }, this.openTime * 1000);
-
-        this.openPollingTimer = pollingTimer;
-        this.openTimeoutTimer = timeoutTimer;
     },
 
     stopOpening: function () {
-        clearInterval(this.openPollingTimer);
-        clearTimeout(this.openTimeoutTimer);
+        this._clearMovementTimers();
         this.isMoving = false;
         this.lastOpenCommand = 0;
         // Reported as Open, not Stopped: the Home app shows Stopped with an Open target as "Opening…"
@@ -283,17 +289,17 @@ GarageDoorOpener.prototype = {
     },
 
     simulateClose: function () {
+        this._clearMovementTimers();
         this.isMoving = true;
         this.service
             .getCharacteristic(Characteristic.CurrentDoorState)
             .updateValue(3);
 
-        const pollingTimer = setInterval(() => {
+        this.pollingTimer = setInterval(() => {
             this._fetchStatus((err, value) => {
                 if (!err && value === 1) { // Closed
                     this.log("Detected Closed state early");
-                    clearInterval(pollingTimer);
-                    clearTimeout(timeoutTimer);
+                    this._clearMovementTimers();
                     this.service
                         .getCharacteristic(Characteristic.CurrentDoorState)
                         .updateValue(1);
@@ -303,8 +309,8 @@ GarageDoorOpener.prototype = {
             });
         }, this.movementPollInterval * 1000);
 
-        const timeoutTimer = setTimeout(() => {
-            clearInterval(pollingTimer);
+        this.timeoutTimer = setTimeout(() => {
+            clearInterval(this.pollingTimer);
             this.log("Closing time concluded, updating status");
             this._getStatus(() => {
                 this.isMoving = false;

@@ -119,6 +119,8 @@ Without stop detection, tapping the tile while the gate is opening shows _Closin
 
 The door is reported as _Open_ rather than HomeKit's _Stopped_ state because the Home app displays a stopped door with an open target as _Opening…_.
 
+With stop detection, an opening also shows _Opening_ for the whole `openTime`, instead of switching to _Open_ as soon as the sensor stops reading closed. That is the window in which a tap stops the gate, so set `openTime` to how long the board runs the motors when opening, including any time they keep running after the leaves reach their stops.
+
 The plugin can only see commands sent through HomeKit. If the gate is opened with a remote, a tap during that opening is treated as a normal close.
 
 ### Trying it without a gate
