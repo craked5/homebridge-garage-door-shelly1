@@ -78,7 +78,7 @@ NOTE: Don't forget to update `shelly_ip` to the IP address of your Shelly relay.
 | `statusValueClosed`  | Regex that will match the `closed` state of the relay status (e.g. `closed`)                                                                                                     | `1`                 |
 | `statusValueOpening` | Regex that will match the `opening` state of the relay status (e.g. `opening`)                                                                                                   | `2`                 |
 | `statusValueClosing` | Regex that will match the `closing` state of the relay status (e.g. `closing`)                                                                                                   | `3`                 |
-| `stopDetection`      | For step-by-step (E1-style) boards: a close command sent within `openTime` of an open command shows _Stopped_ instead of _Closing_. See [Stop detection](#stop-detection)        | `false`             |
+| `stopDetection`      | For step-by-step (E1-style) boards: a close command sent within `openTime` of an open command shows _Open_ instead of _Closing_. See [Stop detection](#stop-detection)           | `false`             |
 
 ### Additional options
 
@@ -102,7 +102,6 @@ NOTE: Don't forget to update `shelly_ip` to the IP address of your Shelly relay.
 | `1`   | Closed      |
 | `2`   | Opening     |
 | `3`   | Closing     |
-| `4`   | Stopped     |
 
 ## Stop detection
 
@@ -116,10 +115,9 @@ Many swing-gate boards in step-by-step mode (e.g. FAAC E1 logic) use a single in
 | Closing    | Reverses (opens)  |
 | Stopped    | Closes            |
 
-Without stop detection, tapping the tile while the gate is opening shows _Closing_ for `closeTime` seconds even though the gate actually stopped. With `"stopDetection": true`, a close command sent less than `openTime` seconds after an open command still sends the pulse, but:
+Without stop detection, tapping the tile while the gate is opening shows _Closing_ for `closeTime` seconds even though the gate actually stopped. With `"stopDetection": true`, a close command sent less than `openTime` seconds after an open command still sends the pulse, but shows the door as _Open_ with the target back on _Open_. The next tap then sends a close command, which is what the board does next.
 
-- the door is shown as _Stopped_ and the target goes back to _Open_, so the next tap sends a close command (which is what the board does next);
-- polling keeps showing _Stopped_ while the sensor reports open, and switches to _Closed_ once the sensor reports closed.
+The door is reported as _Open_ rather than HomeKit's _Stopped_ state because the Home app displays a stopped door with an open target as _Opening…_.
 
 The plugin can only see commands sent through HomeKit. If the gate is opened with a remote, a tap during that opening is treated as a normal close.
 

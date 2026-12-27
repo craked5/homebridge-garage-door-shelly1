@@ -83,7 +83,7 @@
                 "title": "Stop detection",
                 "type": "boolean",
                 "default": false,
-                "description": "For step-by-step (E1-style) boards: a close command sent within `openTime` of an open command shows the door as Stopped instead of Closing."
+                "description": "For step-by-step (E1-style) boards: a close command sent within `openTime` of an open command shows the door as Open instead of Closing."
             },
             "polling": {
                 "title": "Poll state",

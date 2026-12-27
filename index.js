@@ -34,7 +34,6 @@ function GarageDoorOpener(log, config) {
 
     this.stopDetection = config.stopDetection || false;
     this.lastOpenCommand = 0;
-    this.isStopped = false;
 
     this.manufacturer = config.manufacturer || packageJson.author.name;
     this.serial = config.serial || packageJson.version;
@@ -169,13 +168,9 @@ GarageDoorOpener.prototype = {
                     .updateValue(new Error("Polling failed"));
                 callback(error);
             } else {
-                // A stopped gate reads as open, so keep Stopped until the sensor reports something else
-                if (statusValue !== 0) {
-                    this.isStopped = false;
-                }
                 this.service
                     .getCharacteristic(Characteristic.CurrentDoorState)
-                    .updateValue(this.isStopped ? 4 : statusValue);
+                    .updateValue(statusValue);
                 this.service
                     .getCharacteristic(Characteristic.TargetDoorState)
                     .updateValue(statusValue);
@@ -213,7 +208,6 @@ GarageDoorOpener.prototype = {
                     this.log.warn("Error setting targetDoorState: %s", error.message);
                     callback(error);
                 } else {
-                    this.isStopped = false;
                     if (isStop) {
                         this.log("Stopped while opening");
                         this.stopOpening();
@@ -245,7 +239,7 @@ GarageDoorOpener.prototype = {
 
         const pollingTimer = setInterval(() => {
             this._fetchStatus((err, value) => {
-                if (!err && value === 0 && !this.isStopped) { // Open
+                if (!err && value === 0) { // Open
                     this.log("Detected Open state early");
                     clearInterval(pollingTimer);
                     clearTimeout(timeoutTimer);
@@ -275,11 +269,11 @@ GarageDoorOpener.prototype = {
         clearInterval(this.openPollingTimer);
         clearTimeout(this.openTimeoutTimer);
         this.isMoving = false;
-        this.isStopped = true;
         this.lastOpenCommand = 0;
+        // Reported as Open, not Stopped: the Home app shows Stopped with an Open target as "Opening…"
         this.service
             .getCharacteristic(Characteristic.CurrentDoorState)
-            .updateValue(4);
+            .updateValue(0);
         // Deferred so it lands after HomeKit applies the Closed target that triggered the stop
         setImmediate(() => {
             this.service
